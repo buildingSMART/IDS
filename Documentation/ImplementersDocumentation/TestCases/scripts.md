@@ -2651,6 +2651,18 @@ Requirements:
 Property: ''Foo_Bar'',''Foo'',IFCLENGTHMEASURE,''2''
 ```
 
+### Properties on IfcProject in IFC4 will pass
+
+Verifies that property requirements targeting `IFCPROJECT` (`IfcContext` subtype in IFC4+) are evaluated cleanly in IFC4 (issue #435).
+
+``` ids property/pass-properties_on_ifc_project_in_ifc4_will_pass_4.ids
+Properties on IfcProject in IFC4 will pass
+IFC4
+Entity: ''IFCPROJECT''
+Requirements:
+Property: ''Pset_ProjectTest'',''ProjectCode'',IFCLABEL,''PRJ-001''
+```
+
 ### Properties can be associated to relevant object types
 
 The audit tool restricts properties starting with the reserved prefix `Pset_` to the appropriate objects,
