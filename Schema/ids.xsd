@@ -25,7 +25,10 @@
 						</xs:sequence>
 					</xs:complexType>
 				</xs:element>
-				<xs:element name="specifications" type="ids:specificationsType"/>
+				<xs:element name="specifications"
+				            type="ids:specificationsType"
+				            minOccurs="1"
+				            maxOccurs="unbounded"/>
 			</xs:sequence>
 		</xs:complexType>
 	</xs:element>
@@ -250,10 +253,13 @@
 		</xs:attribute>
 	</xs:complexType>
 	<xs:complexType name="specificationsType">
-		<xs:sequence>
-			<xs:element name="specification" type="ids:specificationType" minOccurs="1" maxOccurs="unbounded"/>
-		</xs:sequence>
-	</xs:complexType>
+<xs:sequence>
+<xs:element name="specification" type="ids:specificationType" minOccurs="1" maxOccurs="unbounded"/>
+</xs:sequence>
+<xs:attribute name="name" type="xs:string" use="optional"/>
+<xs:attribute name="identifier" type="xs:string" use="optional"/>
+<xs:attribute name="description" type="xs:string" use="optional"/>
+</xs:complexType>
 	<xs:simpleType name="relations">
 		<xs:restriction base="xs:string">
 			<xs:enumeration value="IFCRELAGGREGATES"/>  
