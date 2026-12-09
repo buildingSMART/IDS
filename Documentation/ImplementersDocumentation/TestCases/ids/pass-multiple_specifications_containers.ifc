@@ -1,0 +1,12 @@
+ISO-10303-21;
+HEADER;
+FILE_DESCRIPTION(('ViewDefinition [ReferenceView]'),'2;1');
+FILE_NAME('','2026-12-09T16:18:00',(''),(''),'IfcOpenShell','IfcOpenShell','');
+FILE_SCHEMA(('IFC4'));
+ENDSEC;
+DATA;
+#1=IFCPROJECT('1hqIFTRjfV6AWq_bMtnZwI',$,'P',$,$,$,$,$,$);
+#2=IFCWALL('2L4MWmten4V8zSRSFndPUu',$,'Wall-01',$,$,$,$,$,$);
+#3=IFCSPACE('3MNYCUYuD3UQxvKNqSBUpZ',$,'Space-01',$,$,$,$,.ELEMENT.,$,$);
+ENDSEC;
+END-ISO-10303-21;
