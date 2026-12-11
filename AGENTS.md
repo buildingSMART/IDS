@@ -62,7 +62,7 @@ The current workflow invokes `./RepositoryAutomation/build.cmd AuditAllIdsFiles`
 
 These targets can restore tools and packages, and generation targets modify files. Inspect the target and working tree before running them. Use the SDK/runtime requirements in the checked-out project files: currently the NUKE build project targets `net9.0` and `SchemaProject` targets `net8.0`. The .NET 6 guidance in `Tests/contributing.md` is older than these project settings.
 
-**Check input paths before relying on results.** In the current code, audit targets reference `Documentation/Examples` and `Documentation/ImplementersDocumentation/TestCases`, and the test generator also searches for the latter path. The repository now contains root-level `Examples/` and `Tests/`. Verify that the selected target processes the intended files. If stale paths prevent that, report the limitation and fix them only when within task scope; do not claim a successful audit or generation based on empty or missing input directories.
+**Check input paths before relying on results.** Audit targets use root-level `Examples/` and `Tests/`, and the test generator reads `Tests/scripts.md`. Verify that the selected target processes the intended files. If stale paths prevent that, report the limitation and fix them only when within task scope; do not claim a successful audit or generation based on empty or missing input directories.
 
 - For documentation-only changes, check links, referenced definitions, and consistency with the target IDS version. Use `.markdownlint.json` when running Markdown linting.
 - For XSD changes, check schema validity, affected IDS examples, auditing behaviour, and generated schema code as appropriate.
