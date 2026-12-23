@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: validate-ifc-bsi
+
+on:
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: "Theme folder to validate (or 'all' for all generated IFC files)"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - attribute
+          - classification
+          - entity
+          - ids
+          - material
+          - partof
+          - property
+          - restriction
+          - shared
+          - tolerance
+      schema:
+        description: "IFC schema version to validate"
+        required: false
+        default: "ALL"
+        type: choice
+        options:
+          - ALL
+          - IFC2X3
+          - IFC4
+          - IFC4X3_ADD2
+      rule_type:
+        description: "buildingSMART Gherkin rule category"
+        required: false
+        default: "ALL"
+        type: choice
+        options:
+          - ALL
+          - IMPLEMENTER_AGREEMENT
+          - INFORMAL_PROPOSITION
+          - CRITICAL
+          - INDUSTRY_PRACTICE
+      expand_variations:
+        description: "Generate and validate expanded combinatorial variations"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  validate-bsi:
+    name: buildingSMART IFC Gherkin Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout IDS repository
+        uses: actions/checkout@v7
+
+      - name: Generate expanded IFC variations (optional)
+        if: ${{ inputs.expand_variations }}
+        run: ./RepositoryAutomation/build.sh GenerateIfcModels --expand-variations
+
+      - name: Clone buildingSMART/ifc-gherkin-rules
+        run: git clone --depth 1 --recurse-submodules https://github.com/buildingSMART/ifc-gherkin-rules.git /tmp/ifc-gherkin-rules
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+
+      - name: Run buildingSMART ifc-gherkin-rules validation
+        run: |
+          FILTER="*"
+          if [ "${{ inputs.theme }}" != "all" ]; then
+            FILTER="${{ inputs.theme }}/*"
+          fi
+          uv run --python 3.12 \
+            --with-requirements /tmp/ifc-gherkin-rules/requirements.txt \
+            --with ifcopenshell \
+            python RepositoryAutomation/scripts/validate_bsi_ifc.py \
+              --rules-dir /tmp/ifc-gherkin-rules \
+              --filter "$FILTER" \
+              --schema "${{ inputs.schema }}" \
+              --rule-type "${{ inputs.rule_type }}" \
+              --output-md bsi-validation-report.md \
+              --output-json bsi-validation-report.json
+
+      - name: Publish summary report
+        if: always() && hashFiles('bsi-validation-report.md') != ''
+        run: cat bsi-validation-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload validation report artifacts
+        if: always() && hashFiles('bsi-validation-report.md') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: bsi-ifc-validation-report-${{ inputs.theme }}-${{ inputs.schema }}
+          path: |
+            bsi-validation-report.md
+            bsi-validation-report.json

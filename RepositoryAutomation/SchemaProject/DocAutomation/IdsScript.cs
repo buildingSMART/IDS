@@ -1,4 +1,4 @@
-﻿using Ids;
+using Ids;
 using SchemaProject.Helpers;
 using System;
 using System.Collections.Generic;
@@ -24,7 +24,7 @@ namespace SchemaProject.DocAutomation
         }
         public string Title { get; set; } = "Untitled";
 
-        private const string IfcVersionDefault = "IFC2X3 IFC4";
+        private const string IfcVersionDefault = "IFC2X3 IFC4 IFC4X3_ADD2";
         public string IfcVersions { get; set; } = IfcVersionDefault;
         public ConditionalCardinality ApplicabilityCard { get; set; } = ConditionalCardinality.Required;
         List<string> ApplicabilityFacetStrings { get; set; } = new List<string>();

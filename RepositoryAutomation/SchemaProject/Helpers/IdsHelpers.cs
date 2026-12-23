@@ -1,4 +1,4 @@
-﻿using DiffMatchPatch;
+using DiffMatchPatch;
 using Ids;
 using SchemaProject.DocAutomation;
 using System;
@@ -58,6 +58,7 @@ namespace SchemaProject.Helpers
             ret.Name = context.Info.Title;
             ret.IfcVersion.Add("IFC2X3");
             ret.IfcVersion.Add("IFC4");
+            ret.IfcVersion.Add("IFC4X3_ADD2");
             return ret;
         }
 

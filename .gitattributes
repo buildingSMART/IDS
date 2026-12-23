@@ -1,1 +1,2 @@
 build.sh text eol=lf
+Tests/certification-cases.json linguist-generated=true
