@@ -15,23 +15,24 @@ using System.Xml.Serialization;
 
 class Program
 {
-	static public void Main(params string[] args)
+	static public int Main(params string[] args)
 	{
 		// this project depends on the execution of one of the repository targets defined in the /Build folder
 		// If this project does not compile, start a terminal in the root folder and execute the `./build CompileSchemaProject` command.
 		//
 		Console.WriteLine("Hello IDS!");
-		var rename_single_ifc = args.Any(x => x.Equals("--rename-single-ifc"));	
-		var delete_ids_first = args.Any(x => x.Equals("--delete-ids-first"));	
-		RegenIDS(rename_single_ifc, delete_ids_first);
+		var delete_ids_first = args.Any(x => x.Equals("--delete-ids-first"));
+		var validate_only = args.Any(x => x.Equals("--validate-only"));
+		var update_certification_cases = args.Any(x => x.Equals("--update-certification-cases"));
+		var ok = validate_only ? ValidateOnly()
+			: update_certification_cases ? UpdateCertificationCases()
+			: RegenIDS(delete_ids_first);
 		Console.WriteLine("Done");
+		return ok ? 0 : 1;
 	}
 
-	private static void RegenIDS(bool rename_single_ifc, bool delete_ids_first)
+	private static DirectoryInfo? FindTestCasesFolder()
 	{
-		bool inScript = false;
-		string file = "";
-		var buffer = new StringBuilder();
 		DirectoryInfo? testCasesFolder = new DirectoryInfo(".");
 		Console.WriteLine($"Process started in: {testCasesFolder.FullName}");
 		while (testCasesFolder is not null)
@@ -39,23 +40,90 @@ class Program
 			var p = Path.Combine(testCasesFolder.FullName, "Tests");
 			DirectoryInfo d = new DirectoryInfo(p);
 			if (d.Exists)
-			{
-				testCasesFolder = d;
-				break;
-			}
+				return d;
 			testCasesFolder = testCasesFolder.Parent;
 		}
+		Message("Directory of Test Cases not found. Execution cancelled.", ConsoleColor.Red);
+		return null;
+	}
+
+	private static bool ValidateOnly()
+	{
+		var testCasesFolder = FindTestCasesFolder();
 		if (testCasesFolder is null)
+			return false;
+		if (!ValidateTestSuite(testCasesFolder))
+			return false;
+
+		// certification-cases.json is a derived artifact: it must match test-suite.json and the files on disk
+		var staleError = CertificationCases.CheckUpToDate(testCasesFolder);
+		if (staleError is not null)
 		{
-			Message("Directory of Test Cases not found. Execution cancelled.", ConsoleColor.Red);
-			return;
+			Message($"Test suite error: {staleError}", ConsoleColor.Red);
+			return false;
 		}
+		Message($"{CertificationCases.FileName} is up to date.", ConsoleColor.Green);
+		return true;
+	}
+
+	private static bool UpdateCertificationCases()
+	{
+		var testCasesFolder = FindTestCasesFolder();
+		if (testCasesFolder is null)
+			return false;
+		if (!ValidateTestSuite(testCasesFolder))
+		{
+			Message($"{CertificationCases.FileName} not written: fix test-suite.json errors first.", ConsoleColor.Red);
+			return false;
+		}
+		return WriteCertificationCases(testCasesFolder);
+	}
+
+	private static bool WriteCertificationCases(DirectoryInfo testCasesFolder)
+	{
+		var changed = CertificationCases.Write(testCasesFolder, out var caseCount);
+		Message(changed
+			? $"{CertificationCases.FileName} updated: {caseCount} certification cases."
+			: $"{CertificationCases.FileName} unchanged: {caseCount} certification cases.",
+			ConsoleColor.Green);
+		return true;
+	}
+
+	private static bool ValidateTestSuite(DirectoryInfo testCasesFolder)
+	{
+		var validation = TestSuite.Validate(testCasesFolder);
+		foreach (var warning in validation.Warnings)
+		{
+			Message($"Test suite warning: {warning}", ConsoleColor.DarkYellow);
+		}
+		foreach (var error in validation.Errors)
+		{
+			Message($"Test suite error: {error}", ConsoleColor.Red);
+		}
+
+		if (validation.IsValid)
+		{
+			Message($"Test suite valid: {validation.TestCount} tests, {validation.ReferencedIdsCount} unique IDS refs, {validation.ModelCount} IFC models.", ConsoleColor.Green);
+		}
+
+		Console.WriteLine("");
+		return validation.IsValid;
+	}
+
+	private static bool RegenIDS(bool delete_ids_first)
+	{
+		bool inScript = false;
+		string file = "";
+		var buffer = new StringBuilder();
+		var testCasesFolder = FindTestCasesFolder();
+		if (testCasesFolder is null)
+			return false;
 		Console.WriteLine($"Testcase generation started in: {testCasesFolder.FullName}");
-		FileInfo scriptsFile = new FileInfo(Path.Combine(testCasesFolder.FullName, "scripts.md"));
+		FileInfo scriptsFile = new FileInfo(Path.Combine(testCasesFolder.FullName, "ids-definitions.md"));
 		if (!scriptsFile.Exists)
 		{
 			Message("Scripts file not found. Execution cancelled.", ConsoleColor.Red);
-			return;
+			return false;
 		}
 
 		// reading script
@@ -73,10 +141,6 @@ class Program
 		var newIDSs = new List<string>();
 
 		// Regenerate IDSs
-		// 
-		var allIfcFound = true;
-		var expectedIfcFileNames = new List<string>();
-		var missingIfcFileNames = new List<string>();
 		var title = "";
 		var firstLine = true;
 		foreach (var line in allLines)
@@ -99,15 +163,6 @@ class Program
 				var scr = new IdsScript(buffer.ToString());
 				var t2 = scr.GetIds();
 				IdsHelpers.WriteIds(fInfo.FullName, t2);
-
-				var ifcName = Path.ChangeExtension(fInfo.FullName, "ifc");
-				expectedIfcFileNames.Add(ifcName);
-				if (!File.Exists(ifcName))
-				{
-					missingIfcFileNames.Add(ifcName);
-					Message($"Missing ifc file: - {ifcName}", ConsoleColor.Red);
-					allIfcFound = false;
-				}
 			}
 			else if (line.StartsWith("### "))
 			{
@@ -126,47 +181,13 @@ class Program
 				buffer.AppendLine(line);
 			}
 		}
+
 		// report identified scripts
-		
-		Message($"Identified: {newIDSs.Count} IDS scripts.", 
+		Message($"Identified: {newIDSs.Count} IDS scripts.",
 			newIDSs.Count == 0 ? ConsoleColor.Red : ConsoleColor.Green
 			);
 
-
-		// extra ifcs
-		List<string> extraIfcFileNames = new List<string>();
-		foreach (var item in testCasesFolder.GetFiles("*.ifc", SearchOption.AllDirectories))
-		{
-			if (!expectedIfcFileNames.Contains(item.FullName))
-			{
-				Message($"Extra IFC: - {item.FullName}", ConsoleColor.DarkYellow);
-				var invalidFileName = item.FullName.Replace("fail-", "invalid-");
-				if (missingIfcFileNames.Contains(invalidFileName))
-				{
-					Message("Suitable matching invalid IFC is found, it has been renamed.", ConsoleColor.Blue);
-					File.Move(item.FullName, invalidFileName);
-				}
-				else
-				{
-					extraIfcFileNames.Add(item.FullName);
-				}
-			}
-		}
-
-		if (rename_single_ifc)
-		{
-			if (extraIfcFileNames.Count == 1 && missingIfcFileNames.Count == 1)
-			{
-				var miss = missingIfcFileNames.First();
-				var extra = extraIfcFileNames.First();
-				Message($"Single IFC mismatch, {extra} renamed to {miss}.", ConsoleColor.Blue);
-				File.Move(extra, miss);
-				extraIfcFileNames.Clear();
-				missingIfcFileNames.Clear();
-			}
-		}
-
-		// extra IDSs
+		// extra IDSs not generated from ids-definitions.md
 		if (!delete_ids_first)
 		{
 			foreach (var item in allIDSs.Except(newIDSs))
@@ -178,20 +199,21 @@ class Program
 			}
 		}
 
-		// If all found, make it clear
-		if (allIfcFound)
-		{
-			Message("All testcases IFC files found.", ConsoleColor.Green);
-		}
-
-		Console.WriteLine("");
+		// Validate test-suite.json against generated IDS files and IFC fixtures,
+		// then refresh certification-cases.json (IDS ifcVersion changes alter the triplets)
+		if (!ValidateTestSuite(testCasesFolder))
+			return false;
+		return WriteCertificationCases(testCasesFolder);
 	}
 
 	internal static void Message(string v, ConsoleColor messageColor)
 	{
 		var restore = Console.ForegroundColor;
 		Console.ForegroundColor = messageColor;
-		Console.WriteLine(v);
+		if (messageColor == ConsoleColor.Red)
+			Console.Error.WriteLine(v);
+		else
+			Console.WriteLine(v);
 		Console.ForegroundColor = restore;
 	}
 }

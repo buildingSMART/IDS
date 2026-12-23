@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ids xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://standards.buildingsmart.org/IDS http://standards.buildingsmart.org/IDS/1.0/ids.xsd" xmlns="http://standards.buildingsmart.org/IDS">
+  <info>
+    <title>IfcDiscreteAccessory nested in IfcFurniture predefined type WATERBOTTLE</title>
+    <description>Generated via code automation in the Ids Repository on github.</description>
+  </info>
+  <specifications>
+    <specification name="IfcDiscreteAccessory nested in IfcFurniture predefined type WATERBOTTLE" ifcVersion="IFC4 IFC4X3_ADD2">
+      <applicability maxOccurs="unbounded">
+        <entity>
+          <name>
+            <simpleValue>IFCDISCRETEACCESSORY</simpleValue>
+          </name>
+        </entity>
+      </applicability>
+      <requirements>
+        <partOf relation="IFCRELNESTS">
+          <entity>
+            <name>
+              <simpleValue>IFCFURNITURE</simpleValue>
+            </name>
+            <predefinedType>
+              <simpleValue>WATERBOTTLE</simpleValue>
+            </predefinedType>
+          </entity>
+        </partOf>
+      </requirements>
+    </specification>
+  </specifications>
+</ids>

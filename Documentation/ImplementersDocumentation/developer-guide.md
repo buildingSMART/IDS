@@ -5,7 +5,7 @@ An IDS file is simply an XML file, with its schema defined in XSD. You may open 
 An IDS is considered valid if it passes the XSD-based validation check. All sample IDS files available in the buildingSMART directory of public IDS templates are guaranteed to be valid.
 
 1. [Download the latest IDS XSD schema](../../Schema/ids.xsd)
-2. Download sample IDS files from the `Documentation/ImplementersDocumentation/TestCases` folder
+2. Download sample IDS files from the `Tests/` folder
 
 There are many freely available online tools and programming libraries that can perform XSD validation.
 However, a valid IDS file requires more than bare XML schema compliance; buildingSMART provides an [IDS auditing tool](https://github.com/buildingSMART/IDS-Audit-tool/) to help ensure that the IDS files that you produce or receive are fully valid. The same tool is also available at [Xbim IDS auditing service](https://www.xbim.it/ids), which is executed locally in your web browser and does not upload your IDS files to any server.
@@ -35,7 +35,7 @@ In addition, it is highly recommended to also provide the following features for
 
 ## Checking IDS against IFC
 
-Any software implementing IDS checking **must** comply with the test suite of IFC/IDS pairs available in the `Documentation/ImplementersDocumentation/TestCases` folder (see [test cases documentation](TestCases/scripts.md)).
+Any software implementing IDS checking **must** comply with the test suite of IFC/IDS pairs available in the `Tests/` folder (see [test cases documentation](../../Tests/ids-definitions.md)).
 
 In addition, it is highly recommended to also provide the following features for users:
 

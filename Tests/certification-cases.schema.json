@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://standards.buildingsmart.org/IDS/testcases/certification-cases.schema.json",
+  "title": "IDS Certification Cases",
+  "description": "Generated file (do not edit). Flat list of concrete IDS/IFC/expected-outcome triplets resolved from test-suite.json and the files on disk, following the rules in certification.md. Regenerate with the UpdateCertificationCases build target.",
+  "type": "object",
+  "required": ["version", "source", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "source": {
+      "type": "string",
+      "description": "The test suite file the cases were resolved from, relative to this file."
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["testId", "ids", "expected"],
+        "additionalProperties": false,
+        "properties": {
+          "testId": {
+            "type": "string",
+            "description": "The id of the originating test in test-suite.json. A test expands to one case per resolved IFC file."
+          },
+          "ids": {
+            "type": "string",
+            "description": "Path to the .ids file, relative to this file."
+          },
+          "ifc": {
+            "type": "string",
+            "description": "Path to the concrete .ifc file, relative to this file. Absent for invalid_ids cases."
+          },
+          "ifcSchema": {
+            "type": "string",
+            "enum": ["IFC2X3", "IFC4", "IFC4X3_ADD2"],
+            "description": "Schema of the .ifc file. Absent for invalid_ids cases."
+          },
+          "expected": {
+            "type": "string",
+            "enum": ["pass", "fail", "invalid_ids"],
+            "description": "pass/fail: the result of checking the IFC file against the IDS. invalid_ids: IDS validation must reject the file; no IFC check is run."
+          },
+          "description": {
+            "type": "string",
+            "description": "Rationale: the outcome-level description if present, otherwise the test-level one."
+          }
+        },
+        "if": {
+          "properties": { "expected": { "const": "invalid_ids" } }
+        },
+        "then": {
+          "not": { "anyOf": [{ "required": ["ifc"] }, { "required": ["ifcSchema"] }] }
+        },
+        "else": {
+          "required": ["ifc", "ifcSchema"]
+        }
+      }
+    }
+  }
+}

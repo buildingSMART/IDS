@@ -1,4 +1,4 @@
-﻿using Ids;
+using Ids;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -20,7 +20,7 @@ namespace SchemaProject.DocAutomation
 
             bool inApplicability = true;
 
-            Regex reIfcSchemaVersions = new Regex("^IFC[IFC2X34 \\t]+$");
+            Regex reIfcSchemaVersions = new Regex("^IFC[A-Z0-9_]+(?:[ \\t]+IFC[A-Z0-9_]+)*$");
             for (int i = 1; i < lines.Length; i++)
             {
                 var line = lines[i];

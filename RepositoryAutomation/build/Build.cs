@@ -4,8 +4,12 @@ using Nuke.Common.Tooling;
 using Nuke.Common.Tools.DotNet;
 using Octokit;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection.Metadata;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 class Build : NukeBuild
 {
@@ -14,12 +18,16 @@ class Build : NukeBuild
 	[Parameter("Configuration to build - Default is 'Debug' (local) or 'Release' (server)")]
 	private readonly Configuration Configuration = IsLocalBuild ? Configuration.Debug : Configuration.Release;
 
+	[Parameter("Expand combinatorial IFC modeling variations - Default is false")]
+	private readonly bool ExpandVariations = false;
+
 	private Tool IdsTool => ToolResolver.GetNuGetTool("ids-tool.CommandLine", "tools/net8.0/any/ids-tool.dll");
 
 	private Tool SchemaTool => ToolResolver.GetNuGetTool("dotnet-xscgen", "tools/net8.0/any/xscgen.dll");
 
 	static AbsolutePath SchemaProjectFolder { get; } = RepositoryRootDirectory / "RepositoryAutomation" / "SchemaProject";
 	static AbsolutePath SchemaProjectFileName { get; } = SchemaProjectFolder / "SchemaProject.csproj";
+	static AbsolutePath IfcGeneratorProjectFileName { get; } = RepositoryRootDirectory / "RepositoryAutomation" / "IfcGenerator" / "IfcGenerator.csproj";
 
 	static AbsolutePath RepositoryRootDirectory
 	{
@@ -96,7 +104,7 @@ class Build : NukeBuild
 
 			// fix the generated csharp to use restriction instead of the int (see above)
 			//
-			var csSchemaFile = SchemaProjectFolder / "ids.cs";
+			var csSchemaFile = SchemaProjectFolder / "Ids.cs";
 			var csSource = "#nullable enable" + Environment.NewLine + File.ReadAllText(csSchemaFile);
 			csSource = csSource.Replace("public int RestrictionValue {", "public Restriction? RestrictionValue {");
 			csSource = csSource.Replace(
@@ -160,18 +168,9 @@ class Build : NukeBuild
 		.Executes(() =>
 		{
 			DotNetTasks.DotNetRun(s => s
-				.SetProjectFile(SchemaProjectFileName).SetConfiguration("Release")
-			);
-		});
-
-	Target CreateTestCasesRenameSingleIfc => _ => _
-		.DependsOn(CleanSchemaProject)
-		.Executes(() =>
-		{
-			DotNetTasks.DotNetRun(s => s
-				.SetProjectFile(SchemaProjectFileName).SetConfiguration("Release").SetApplicationArguments(
-					"--rename-single-ifc"
-				)
+				.SetProjectFile(SchemaProjectFileName)
+				.SetConfiguration("Release")
+				.EnableNoLaunchProfile()
 			);
 		});
 
@@ -193,58 +192,153 @@ class Build : NukeBuild
 			IdsTool.Invoke(arguments);
 		});
 
+	static AbsolutePath TestCasesFolder => RepositoryRootDirectory / "Tests";
+
+	private static List<string> GetInvalidIdsRelativePathsFromTestSuite()
+	{
+		var testSuiteFile = TestCasesFolder / "test-suite.json";
+		if (!File.Exists(testSuiteFile))
+			throw new FileNotFoundException($"Test suite file not found at {testSuiteFile}");
+
+		using var doc = JsonDocument.Parse(File.ReadAllText(testSuiteFile));
+		var invalidIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+		if (doc.RootElement.TryGetProperty("tests", out var tests))
+		{
+			foreach (var test in tests.EnumerateArray())
+			{
+				if (!test.TryGetProperty("ids", out var idsProp) || !test.TryGetProperty("outcomes", out var outcomesProp))
+					continue;
+
+				var idsRelPath = idsProp.GetString();
+				if (string.IsNullOrWhiteSpace(idsRelPath))
+					continue;
+
+				foreach (var outcome in outcomesProp.EnumerateArray())
+				{
+					if (outcome.TryGetProperty("expected", out var expProp) &&
+						string.Equals(expProp.GetString(), "invalid_ids", StringComparison.Ordinal))
+					{
+						invalidIds.Add(idsRelPath);
+						break;
+					}
+				}
+			}
+		}
+
+		return invalidIds.OrderBy(p => p, StringComparer.Ordinal).ToList();
+	}
+
 	/// <summary>
 	/// Audits the validity of Tests folder in the repository, using ids-tool.
-	/// The tool is deployed by the annotated <see cref="IdsTool"/>.
-	/// The schema is loaded from the repository to ensure internal coherence.
+	/// Invalid IDS files are identified from test-suite.json rather than filename prefixes.
 	/// </summary>
 	Target AuditDocTestCases => _ => _
 		.AssuredAfterFailure()
 		.Executes(() =>
 		{
-			// we are omitting tests on the content of the Tests folder,
-			// because they include IDSs that intentionally contain errors
-			//
-			// todo: once stable, this could be improved to omit contents based on failure patter name
-			// todo: once stable, constrained on expected auditing failures on the "fail-" cases should be added
 			var schemaFile = RepositoryRootDirectory / "Schema" / "ids.xsd";
-			var inputFolder = RepositoryRootDirectory / "Tests";
-			ArgumentStringHandler arguments = $"audit \"{inputFolder}\" --omitContentAuditPattern \"[\\\\|/]invalid-\" -x \"{schemaFile}\"";
-			IdsTool.Invoke(arguments);
+			var inputFolder = TestCasesFolder;
+			var invalidIds = GetInvalidIdsRelativePathsFromTestSuite();
+
+			// Build a regex matching the exact relative paths of test-suite-declared invalid IDS files
+			var omitPattern = string.Join("|", invalidIds.Select(relPath =>
+			{
+				var parts = relPath.Split('/', '\\').Select(Regex.Escape);
+				return string.Join(@"[\\/]", parts) + "$";
+			}));
+
+			if (string.IsNullOrEmpty(omitPattern))
+				IdsTool($"audit \"{inputFolder}\" -x \"{schemaFile}\"");
+			else
+				IdsTool($"audit \"{inputFolder}\" --omitContentAuditPattern \"{omitPattern}\" -x \"{schemaFile}\"");
 		});
 
 	/// <summary>
-	/// Audits the validity of Tests folder in the repository, using ids-tool.
-	/// The tool is deployed by the annotated <see cref="IdsTool"/>.
-	/// The schema is loaded from the repository to ensure internal coherence.
+	/// Verifies that every IDS file marked with expected "invalid_ids" in test-suite.json fails ids-tool content audit with exit code 16.
 	/// </summary>
 	Target TestAccurateInvalid => _ => _
 		.AssuredAfterFailure()
 		.Executes(() =>
 		{
-			// we are omitting tests on the content of the Tests folder,
-			// because they include IDSs that intentionally contain errors
-			//
-			// todo: once stable, this could be improved to omit contents based on failure patter name
-			// todo: once stable, constrained on expected auditing failures on the "fail-" cases should be added
 			var schemaFile = RepositoryRootDirectory / "Schema" / "ids.xsd";
-			var inputFolder = RepositoryRootDirectory / "Tests";
+			var invalidIds = GetInvalidIdsRelativePathsFromTestSuite();
 
-			DirectoryInfo d = new DirectoryInfo(inputFolder);
-			foreach (var invalidFile in d.GetFiles("invalid-*.ids", SearchOption.AllDirectories))
+			foreach (var relPath in invalidIds)
 			{
-				Console.WriteLine(invalidFile.FullName);
+				var invalidFile = TestCasesFolder / relPath;
+				if (!File.Exists(invalidFile))
+					throw new FileNotFoundException($"test-suite.json references missing invalid IDS file: {invalidFile}");
+
+				Console.WriteLine(invalidFile);
 				ArgumentStringHandler arguments = $"audit \"{invalidFile}\" -x \"{schemaFile}\"";
+				var failedAsExpected = false;
 				try
 				{
-					var t = IdsTool(arguments);
+					IdsTool(arguments);
 				}
 				catch (ProcessException ex)
 				{
 					if (ex.ExitCode != 16)
-						throw new Exception("Unexpected exit code");
+						throw new Exception($"Unexpected exit code {ex.ExitCode} for {relPath} (expected 16).", ex);
+					failedAsExpected = true;
 				}
+
+				if (!failedAsExpected)
+					throw new Exception($"Expected audit failure (exit code 16) for invalid IDS '{relPath}', but ids-tool succeeded.");
 			}
+		});
+
+	/// <summary>
+	/// Generates deterministic multi-schema IFC test fixtures via IfcGenerator (Xbim.Essentials FluentModelBuilder).
+	/// </summary>
+	Target GenerateIfcModels => _ => _
+		.Triggers(UpdateCertificationCases)
+		.Executes(() =>
+		{
+			DotNetTasks.DotNetRun(s =>
+			{
+				var cfg = s
+					.SetProjectFile(IfcGeneratorProjectFileName)
+					.SetConfiguration("Release")
+					.EnableNoLaunchProfile();
+				return ExpandVariations ? cfg.SetApplicationArguments("--expand-variations") : cfg;
+			});
+		});
+
+	/// <summary>
+	/// Regenerates TestCases/certification-cases.json: the flat list of (IDS file, IFC file, expected outcome) triplets
+	/// resolved from test-suite.json and the files on disk, following the rules in certification.md.
+	/// Triggered automatically after <see cref="GenerateIfcModels"/>; <see cref="CreateTestCases"/> also refreshes it.
+	/// Run it manually after editing test-suite.json.
+	/// </summary>
+	Target UpdateCertificationCases => _ => _
+		.DependsOn(CleanSchemaProject)
+		.Executes(() =>
+		{
+			DotNetTasks.DotNetRun(s => s
+				.SetProjectFile(SchemaProjectFileName)
+				.SetConfiguration("Release")
+				.EnableNoLaunchProfile()
+				.SetApplicationArguments("--update-certification-cases")
+			);
+		});
+
+	/// <summary>
+	/// Validates test-suite.json references, STEP FILE_SCHEMA headers, outcome rules, ensures no uncovered IDS or IFC files exist,
+	/// and that certification-cases.json is up to date.
+	/// </summary>
+	Target ValidateTestSuite => _ => _
+		.AssuredAfterFailure()
+		.DependsOn(CleanSchemaProject)
+		.Executes(() =>
+		{
+			DotNetTasks.DotNetRun(s => s
+				.SetProjectFile(SchemaProjectFileName)
+				.SetConfiguration("Release")
+				.EnableNoLaunchProfile()
+				.SetApplicationArguments("--validate-only")
+			);
 		});
 
 	/// <summary>
@@ -252,6 +346,7 @@ class Build : NukeBuild
 	/// </summary>
 	Target AuditAllIdsFiles => _ => _
 		.AssuredAfterFailure()
+		.DependsOn(ValidateTestSuite)
 		.DependsOn(AuditDocTestCases)
 		.DependsOn(AuditExamples)
 		.DependsOn(TestAccurateInvalid)

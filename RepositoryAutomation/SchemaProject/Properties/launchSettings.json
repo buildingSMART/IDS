@@ -3,9 +3,17 @@
     "SchemaProject": {
       "commandName": "Project"
     },
-    "single ids renamed": {
+    "delete ids first": {
       "commandName": "Project",
-      "commandLineArgs": "--rename-single-ifc --delete-ids-first"
+      "commandLineArgs": "--delete-ids-first"
+    },
+    "validate only": {
+      "commandName": "Project",
+      "commandLineArgs": "--validate-only"
+    },
+    "update certification cases": {
+      "commandName": "Project",
+      "commandLineArgs": "--update-certification-cases"
     }
   }
 }
