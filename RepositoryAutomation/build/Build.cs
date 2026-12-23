@@ -104,7 +104,7 @@ class Build : NukeBuild
 
 			// fix the generated csharp to use restriction instead of the int (see above)
 			//
-			var csSchemaFile = SchemaProjectFolder / "ids.cs";
+			var csSchemaFile = SchemaProjectFolder / "Ids.cs";
 			var csSource = "#nullable enable" + Environment.NewLine + File.ReadAllText(csSchemaFile);
 			csSource = csSource.Replace("public int RestrictionValue {", "public Restriction? RestrictionValue {");
 			csSource = csSource.Replace(
