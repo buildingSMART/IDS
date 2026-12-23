@@ -188,13 +188,13 @@ class Build : NukeBuild
 		{
 			// development samples
 			var schemaFile = RepositoryRootDirectory / "Schema" / "ids.xsd";
-			var inputFolder = RepositoryRootDirectory / "Documentation" / "Examples";
+			var inputFolder = RepositoryRootDirectory / "Examples";
 			ArgumentStringHandler arguments = $"audit \"{inputFolder}\" -x \"{schemaFile}\"";
 			IdsTool.Invoke(arguments);
 		});
 
 	/// <summary>
-	/// Audits the validity of Documentation/ImplementersDocumentation/TestCases folder in the repository, using ids-tool.
+	/// Audits the validity of Tests folder in the repository, using ids-tool.
 	/// The tool is deployed by the annotated <see cref="IdsTool"/>.
 	/// The schema is loaded from the repository to ensure internal coherence.
 	/// </summary>
@@ -202,19 +202,19 @@ class Build : NukeBuild
 		.AssuredAfterFailure()
 		.Executes(() =>
 		{
-			// we are omitting tests on the content of the Documentation/ImplementersDocumentation/TestCases folder, 
+			// we are omitting tests on the content of the Tests folder,
 			// because they include IDSs that intentionally contain errors
 			//
 			// todo: once stable, this could be improved to omit contents based on failure patter name
 			// todo: once stable, constrained on expected auditing failures on the "fail-" cases should be added
 			var schemaFile = RepositoryRootDirectory / "Schema" / "ids.xsd";
-			var inputFolder = RepositoryRootDirectory / "Documentation" / "ImplementersDocumentation" / "TestCases";
+			var inputFolder = RepositoryRootDirectory / "Tests";
 			ArgumentStringHandler arguments = $"audit \"{inputFolder}\" --omitContentAuditPattern \"[\\\\|/]invalid-\" -x \"{schemaFile}\"";
 			IdsTool.Invoke(arguments);
 		});
 
 	/// <summary>
-	/// Audits the validity of Documentation/ImplementersDocumentation/TestCases folder in the repository, using ids-tool.
+	/// Audits the validity of Tests folder in the repository, using ids-tool.
 	/// The tool is deployed by the annotated <see cref="IdsTool"/>.
 	/// The schema is loaded from the repository to ensure internal coherence.
 	/// </summary>
@@ -222,13 +222,13 @@ class Build : NukeBuild
 		.AssuredAfterFailure()
 		.Executes(() =>
 		{
-			// we are omitting tests on the content of the Documentation/ImplementersDocumentation/TestCases folder, 
+			// we are omitting tests on the content of the Tests folder,
 			// because they include IDSs that intentionally contain errors
 			//
 			// todo: once stable, this could be improved to omit contents based on failure patter name
 			// todo: once stable, constrained on expected auditing failures on the "fail-" cases should be added
 			var schemaFile = RepositoryRootDirectory / "Schema" / "ids.xsd";
-			var inputFolder = RepositoryRootDirectory / "Documentation" / "ImplementersDocumentation" / "TestCases";
+			var inputFolder = RepositoryRootDirectory / "Tests";
 
 			DirectoryInfo d = new DirectoryInfo(inputFolder);
 			foreach (var invalidFile in d.GetFiles("invalid-*.ids", SearchOption.AllDirectories))

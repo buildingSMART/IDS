@@ -36,7 +36,7 @@ class Program
 		Console.WriteLine($"Process started in: {testCasesFolder.FullName}");
 		while (testCasesFolder is not null)
 		{
-			var p = Path.Combine(testCasesFolder.FullName, "Documentation", "ImplementersDocumentation", "TestCases");
+			var p = Path.Combine(testCasesFolder.FullName, "Tests");
 			DirectoryInfo d = new DirectoryInfo(p);
 			if (d.Exists)
 			{
